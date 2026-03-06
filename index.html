@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>JWT Lab Experiment</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding: 20px; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); width: 400px; }
+        input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; margin: 5px 0; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-login { background: #007bff; color: white; }
+        .btn-submit { background: #28a745; color: white; }
+        .btn-tamper { background: #dc3545; color: white; }
+        #status { margin-top: 15px; padding: 10px; border-radius: 5px; font-size: 14px; text-align: center; }
+        .timer { color: #d9534f; font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2 style="text-align: center;">Experiment 7: JWT</h2>
+    <input type="text" id="roll" placeholder="Roll Number">
+    <input type="password" id="pw" placeholder="Password">
+    <button class="btn-login" onclick="login()">1. Login (Get Token)</button>
+    <div id="status">Ready...</div>
+    <div id="timerDisplay" style="text-align: center; margin: 10px 0;"></div>
+    <hr>
+    <input type="text" id="ans" placeholder="Enter Answer">
+    <button class="btn-submit" onclick="submit()">2. Submit with Token</button>
+    <button class="btn-tamper" onclick="tamper()">⚠️ Simulate Tamper/Hack</button>
+    <h3>Leaderboard</h3>
+    <ul id="board"></ul>
+</div>
+
+<script>
+let token = "";
+let timeLeft = 0;
+
+async function login() {
+    const res = await fetch('http://127.0.0.1:5000/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            username: document.getElementById("roll").value,
+            password: document.getElementById("pw").value
+        })
+    });
+
+    const data = await res.json();
+
+    if(data.token){
+        token = data.token;
+        timeLeft = data.expires_in;
+        updateStatus("Token Received!", "green");
+        startTimer();
+    }else{
+        updateStatus(data.message, "red");
+    }
+}
+
+function startTimer(){
+    let countdown = setInterval(()=>{
+        if(timeLeft <= 0){
+            clearInterval(countdown);
+            document.getElementById("timerDisplay").innerText = "TOKEN EXPIRED";
+        }else{
+            document.getElementById("timerDisplay").innerHTML =
+            `Token valid for: <span class="timer">${timeLeft}s</span>`;
+            timeLeft--;
+        }
+    },1000);
+}
+
+function tamper(){
+    if(!token){
+        alert("Login first!");
+        return;
+    }
+    token = token.substring(0, token.length-10) + "xyz12345";
+    updateStatus("Token Tampered!", "orange");
+}
+
+async function submit(){
+    const res = await fetch('http://127.0.0.1:5000/submit',{
+        method:'POST',
+        headers:{
+            'Content-Type':'application/json',
+            'Authorization':'Bearer ' + token
+        },
+        body:JSON.stringify({
+            answer: document.getElementById("ans").value
+        })
+    });
+
+    const data = await res.json();
+
+    if(res.status === 200){
+        updateStatus("Access Granted!", "green");
+
+        document.getElementById("board").innerHTML =
+        data.leaderboard.map(i => `<li>${i.user}: ${i.score}</li>`).join('');
+    }else{
+        updateStatus("Rejected: " + data.message, "red");
+    }
+}
+
+function updateStatus(msg,color){
+    const s = document.getElementById("status");
+    s.innerText = msg;
+
+    if(color==="green"){
+        s.style.background="#d4edda";
+        s.style.color="#155724";
+    }
+    else if(color==="red"){
+        s.style.background="#f8d7da";
+        s.style.color="#721c24";
+    }
+    else{
+        s.style.background="#fff3cd";
+        s.style.color="#856404";
+    }
+}
+</script>
+
+</body>
+</html>
